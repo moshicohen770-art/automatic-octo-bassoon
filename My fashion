@@ -1,0 +1,1108 @@
+import { useState, useRef, useEffect, useCallback } from "react";
+
+/* ─────────────────────────────────────────────
+   FONTS & CSS
+───────────────────────────────────────────── */
+const FONTS = `@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400;1,600&family=Epilogue:wght@300;400;500;600&display=swap');`;
+
+const CSS = `
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0C0A08;--ink2:#1E1A16;--ink3:#2E2822;
+  --cream:#F9F5EF;--warm:#EDE5D8;--warm2:#E0D5C5;
+  --gold:#B8935A;--gold2:#D4AE7A;--gold3:#F2DFB8;
+  --sage:#8FA68A;--blush:#C9877E;--sky:#7BA3B8;--lavender:#9B8FBE;
+  --muted:#9A8E82;--border:rgba(12,10,8,.11);
+  --surface:#FDFAF6;
+  --sh:0 2px 16px rgba(12,10,8,.07);
+  --sh2:0 8px 40px rgba(12,10,8,.12);
+  --sh3:0 20px 60px rgba(12,10,8,.18);
+}
+body{font-family:'Epilogue',sans-serif;background:var(--ink);color:var(--ink);-webkit-font-smoothing:antialiased}
+.shell{max-width:430px;margin:0 auto;min-height:100vh;background:var(--surface);display:flex;flex-direction:column;position:relative;overflow:hidden;box-shadow:0 0 100px rgba(0,0,0,.28)}
+
+/* HEADER */
+.hdr{background:var(--ink);position:sticky;top:0;z-index:50;padding-top:44px}
+.hdr-inner{display:flex;align-items:center;justify-content:space-between;padding:0 22px 12px}
+.logo{font-family:'Cormorant Garamond',serif;font-size:25px;letter-spacing:.3em;color:var(--cream);font-weight:300}
+.logo b{color:var(--gold);font-weight:600}
+.hdr-right{display:flex;align-items:center;gap:10px}
+.notif-btn{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;font-size:14px;transition:all .18s}
+.notif-btn:hover{background:rgba(255,255,255,.15)}
+.notif-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--blush);border:1.5px solid var(--ink)}
+.avatar-btn{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--gold2));display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--ink);cursor:pointer}
+
+/* TOP NAV */
+.top-nav{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 10px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.top-nav::-webkit-scrollbar{display:none}
+.tnav{flex:0 0 auto;padding:10px 12px;background:none;border:none;border-bottom:2px solid transparent;color:rgba(249,245,239,.3);cursor:pointer;font-size:10px;letter-spacing:.13em;text-transform:uppercase;font-family:'Epilogue',sans-serif;transition:all .18s;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.tnav.on{color:var(--gold);border-bottom-color:var(--gold)}
+
+/* BODY */
+.body{flex:1;overflow-y:auto;padding-bottom:24px}
+.body::-webkit-scrollbar{width:2px}
+.body::-webkit-scrollbar-thumb{background:var(--warm2);border-radius:4px}
+
+/* SHARED */
+.sec{padding:22px 22px 10px;display:flex;align-items:baseline;justify-content:space-between}
+.sec-title{font-family:'Cormorant Garamond',serif;font-size:22px;font-style:italic}
+.sec-sub{font-size:11px;color:var(--muted);letter-spacing:.07em;cursor:pointer}
+.card{border-radius:16px;border:1px solid var(--border);background:white;box-shadow:var(--sh);overflow:hidden}
+.chips{display:flex;gap:7px;padding:0 22px 16px;flex-wrap:wrap}
+.chip{padding:7px 14px;border-radius:30px;border:1px solid var(--border);background:white;font-size:12px;cursor:pointer;transition:all .18s;font-family:'Epilogue',sans-serif}
+.chip:hover,.chip.on{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+.btn-dark{padding:13px 20px;border-radius:13px;background:var(--ink);color:var(--cream);border:none;cursor:pointer;font-family:'Epilogue',sans-serif;font-size:13px;letter-spacing:.09em;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.btn-dark:hover{background:var(--gold);color:var(--ink)}
+.btn-dark:disabled{opacity:.35;cursor:not-allowed}
+.btn-gold{padding:10px 18px;border-radius:12px;background:var(--gold);color:var(--ink);border:none;cursor:pointer;font-family:'Epilogue',sans-serif;font-size:12px;font-weight:600;transition:all .2s;display:flex;align-items:center;gap:6px}
+.btn-gold:hover{background:var(--gold2)}
+input[type=file]{display:none}
+.loader-row{display:flex;align-items:center;gap:9px;padding:16px 22px;color:var(--muted);font-size:13px}
+.dots span{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--gold);animation:blink 1.3s infinite;margin-right:3px}
+.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.15}40%{opacity:1}}
+.empty{text-align:center;padding:44px 22px}
+.empty-icon{font-size:44px;margin-bottom:12px}
+.empty-text{font-size:13.5px;color:var(--muted);line-height:1.75}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.fade-up{animation:up .35s ease both}
+@keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
+.skeleton{background:linear-gradient(90deg,var(--warm) 25%,var(--warm2) 50%,var(--warm) 75%);background-size:800px 100%;animation:shimmer 1.5s infinite}
+
+/* ═══════════════════════════════
+   WEATHER TAB
+═══════════════════════════════ */
+.weather-hero{
+  margin:18px 22px;border-radius:22px;overflow:hidden;
+  background:linear-gradient(145deg,#1A2744,#2E3F6E);
+  box-shadow:var(--sh3);position:relative;
+}
+.weather-bg-orb{
+  position:absolute;width:200px;height:200px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.08),transparent 70%);
+  top:-60px;right:-60px;
+}
+.weather-top{padding:22px 22px 16px;display:flex;justify-content:space-between;align-items:flex-start}
+.weather-location{font-size:13px;color:rgba(255,255,255,.6);letter-spacing:.08em;margin-bottom:4px}
+.weather-temp{font-family:'Cormorant Garamond',serif;font-size:58px;color:white;line-height:1;font-weight:300}
+.weather-desc{font-size:14px;color:rgba(255,255,255,.75);margin-top:6px}
+.weather-feels{font-size:12px;color:rgba(255,255,255,.5);margin-top:3px}
+.weather-icon-big{font-size:56px;flex-shrink:0;filter:drop-shadow(0 4px 12px rgba(0,0,0,.3))}
+.weather-pills{display:flex;gap:8px;padding:0 22px 18px;flex-wrap:wrap}
+.weather-pill{padding:6px 14px;border-radius:20px;background:rgba(255,255,255,.12);font-size:11px;color:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;gap:5px}
+.weather-forecast-row{display:flex;gap:0;border-top:1px solid rgba(255,255,255,.08)}
+.wf-day{flex:1;padding:12px 8px;text-align:center;border-right:1px solid rgba(255,255,255,.08)}
+.wf-day:last-child{border-right:none}
+.wf-day-name{font-size:10px;color:rgba(255,255,255,.5);letter-spacing:.08em;margin-bottom:6px}
+.wf-day-icon{font-size:18px;margin-bottom:4px}
+.wf-day-temp{font-size:13px;color:white;font-weight:500}
+.wf-day-low{font-size:10px;color:rgba(255,255,255,.4);margin-top:1px}
+
+/* weather outfit cards */
+.w-outfit-card{margin:0 22px 14px;border-radius:18px;overflow:hidden;border:1px solid var(--border);background:white;box-shadow:var(--sh);animation:up .35s ease both}
+.w-outfit-hdr{padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
+.w-outfit-name{font-family:'Cormorant Garamond',serif;font-size:17px}
+.w-outfit-weather{font-size:11px;color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:5px}
+.w-outfit-pieces{display:flex;gap:8px;padding:0 18px 16px;flex-wrap:wrap}
+.w-piece-pill{padding:7px 13px;border-radius:12px;background:var(--warm);font-size:12px;display:flex;align-items:center;gap:6px;cursor:pointer;transition:all .18s;border:1px solid transparent}
+.w-piece-pill:hover{background:var(--warm2);border-color:var(--border)}
+.w-piece-icon{font-size:16px}
+.w-wardrobe-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--sage);margin-top:-2px;padding:2px 8px;background:rgba(143,166,138,.12);border-radius:10px}
+.w-outfit-actions{display:flex;gap:8px;padding:0 18px 16px}
+.w-action-btn{padding:8px 14px;border-radius:10px;border:1px solid var(--border);background:white;font-size:11.5px;cursor:pointer;font-family:'Epilogue',sans-serif;transition:all .15s;flex:1;display:flex;align-items:center;justify-content:center;gap:5px}
+.w-action-btn:hover{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+.w-action-btn.primary{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+.w-action-btn.primary:hover{background:var(--gold);color:var(--ink)}
+
+/* ═══════════════════════════════
+   STYLE DNA TAB
+═══════════════════════════════ */
+.dna-hero{margin:18px 22px;border-radius:20px;overflow:hidden;border:1px solid var(--border);background:white;box-shadow:var(--sh2)}
+.dna-stage{min-height:260px;background:linear-gradient(145deg,#F0E8D8,#E8D8C8);display:flex;align-items:center;justify-content:center;position:relative}
+.dna-rings span{position:absolute;border-radius:50%;border:1px solid rgba(184,147,90,.15)}
+.dna-rings span:nth-child(1){width:260px;height:260px;top:-40px;right:-60px}
+.dna-rings span:nth-child(2){width:160px;height:160px;bottom:-30px;left:-40px}
+.dna-user-img{width:130px;height:200px;object-fit:cover;object-position:top;border-radius:16px;border:3px solid white;box-shadow:var(--sh3);z-index:2}
+.dna-placeholder{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--muted);text-align:center;padding:20px;z-index:2}
+.dna-placeholder-icon{font-size:48px;margin-bottom:6px}
+.dna-upload-area{padding:18px}
+.dna-upload-box{border:1.5px dashed var(--border);border-radius:14px;padding:18px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:all .2s;background:var(--cream)}
+.dna-upload-box:hover{border-color:var(--gold);background:var(--gold3)}
+.dna-upload-box.loaded{border-style:solid;border-color:var(--sage);background:rgba(143,166,138,.07)}
+.dna-upload-icon{font-size:28px;flex-shrink:0}
+.dna-upload-text{font-size:13px;color:var(--muted);line-height:1.5}
+.dna-upload-text b{color:var(--ink);display:block;font-size:14px;margin-bottom:2px}
+
+/* colour palette result */
+.dna-result{margin:0 22px;animation:up .4s ease}
+.palette-row{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.palette-swatch{border-radius:10px;padding:12px 10px;flex:1;min-width:60px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;transition:transform .15s;box-shadow:var(--sh)}
+.palette-swatch:hover{transform:scale(1.06)}
+.swatch-color{width:36px;height:36px;border-radius:50%;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.swatch-label{font-size:10px;color:var(--ink2);text-align:center;line-height:1.35}
+.swatch-pct{font-size:9px;color:var(--muted)}
+
+.dna-card{padding:18px;border-radius:18px;border:1px solid var(--border);background:white;margin-bottom:12px;box-shadow:var(--sh)}
+.dna-card-title{font-family:'Cormorant Garamond',serif;font-size:17px;margin-bottom:10px}
+.dna-card-text{font-size:13px;color:var(--ink2);line-height:1.7}
+.style-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.style-tag{padding:5px 12px;border-radius:20px;font-size:11px;border:1px solid var(--border);background:var(--cream)}
+.style-tag.good{background:rgba(143,166,138,.12);color:var(--sage);border-color:rgba(143,166,138,.3)}
+.style-tag.avoid{background:rgba(201,135,126,.1);color:var(--blush);border-color:rgba(201,135,126,.25)}
+
+/* colour bar */
+.colour-bar{height:10px;border-radius:5px;background:linear-gradient(to right,#B8935A,#8FA68A,#7BA3B8,#9B8FBE,#C9877E);margin:10px 0;box-shadow:var(--sh)}
+.colour-bar-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}
+
+/* ═══════════════════════════════
+   SHOP BROWSER TAB
+═══════════════════════════════ */
+.shop-search-bar{margin:16px 22px;display:flex;gap:10px}
+.shop-search-input{flex:1;border:1.5px solid var(--border);border-radius:13px;padding:12px 16px;font-size:13.5px;font-family:'Epilogue',sans-serif;color:var(--ink);background:white;outline:none;transition:border-color .2s}
+.shop-search-input:focus{border-color:var(--gold)}
+.shop-search-btn{width:48px;height:48px;border-radius:13px;background:var(--ink);border:none;cursor:pointer;color:var(--gold);font-size:22px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
+.shop-search-btn:hover{background:var(--gold);color:var(--ink)}
+.shop-search-btn:disabled{opacity:.35;cursor:not-allowed}
+
+.shop-filters{display:flex;gap:6px;padding:0 22px 16px;overflow-x:auto;scrollbar-width:none}
+.shop-filters::-webkit-scrollbar{display:none}
+.shop-filter{padding:7px 14px;border-radius:20px;border:1px solid var(--border);background:white;font-size:12px;cursor:pointer;transition:all .15s;white-space:nowrap;font-family:'Epilogue',sans-serif}
+.shop-filter.on{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+
+/* shop item card */
+.shop-item{margin:0 22px 16px;border-radius:18px;overflow:hidden;border:1px solid var(--border);background:white;box-shadow:var(--sh);animation:up .35s ease both}
+.shop-item-preview{min-height:200px;background:linear-gradient(145deg,var(--warm),var(--warm2));display:flex;align-items:stretch;position:relative;overflow:hidden}
+.shop-item-garment-col{flex:1;display:flex;align-items:center;justify-content:center;font-size:80px;padding:20px;background:rgba(255,255,255,.3)}
+.shop-item-outfit-col{flex:1;padding:16px;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(to left,rgba(12,10,8,.55),transparent)}
+.shop-item-outfit-label{font-family:'Cormorant Garamond',serif;font-size:14px;color:white;font-style:italic;margin-bottom:6px}
+.shop-item-pieces-mini{display:flex;flex-direction:column;gap:4px}
+.shop-mini-piece{font-size:11px;color:rgba(255,255,255,.8);display:flex;align-items:center;gap:5px}
+.shop-item-badge{position:absolute;top:12px;left:12px;background:var(--gold);color:var(--ink);border-radius:20px;padding:4px 12px;font-size:10px;font-weight:600;letter-spacing:.06em}
+.shop-item-sale-badge{position:absolute;top:12px;right:12px;background:var(--blush);color:white;border-radius:20px;padding:4px 12px;font-size:10px;font-weight:600}
+.shop-item-info{padding:16px 18px}
+.shop-item-name{font-size:15px;font-weight:600;margin-bottom:2px}
+.shop-item-brand{font-size:12px;color:var(--muted)}
+.shop-item-price-row{display:flex;align-items:center;gap:10px;margin:10px 0}
+.shop-item-price{font-size:18px;font-weight:600;color:var(--ink)}
+.shop-item-was{font-size:13px;color:var(--muted);text-decoration:line-through}
+.shop-item-save{font-size:11px;color:var(--sage);background:rgba(143,166,138,.12);padding:3px 9px;border-radius:10px;font-weight:600}
+.shop-item-actions{display:flex;gap:8px;margin-top:4px}
+.shop-buy-btn{flex:1;padding:11px;border-radius:12px;background:var(--ink);color:var(--cream);border:none;cursor:pointer;font-family:'Epilogue',sans-serif;font-size:13px;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:6px}
+.shop-buy-btn:hover{background:var(--gold);color:var(--ink)}
+.shop-save-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--border);background:white;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;transition:all .15s}
+.shop-save-btn:hover{border-color:var(--blush);background:rgba(201,135,126,.07)}
+.shop-match-section{padding:12px 18px 16px;border-top:1px solid var(--border)}
+.shop-match-title{font-size:11px;color:var(--muted);letter-spacing:.09em;text-transform:uppercase;margin-bottom:10px}
+.shop-match-items{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+.shop-match-items::-webkit-scrollbar{display:none}
+.shop-match-chip{flex:0 0 auto;padding:6px 12px;border-radius:12px;border:1px solid var(--border);background:var(--cream);font-size:11.5px;display:flex;align-items:center;gap:6px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.shop-match-chip:hover{border-color:var(--gold);background:var(--gold3)}
+.match-icon{font-size:15px}
+.wardrobe-match-tag{font-size:10px;padding:2px 7px;border-radius:8px;background:rgba(143,166,138,.15);color:var(--sage);margin-left:auto}
+
+/* sale notification panel */
+.sale-notif{margin:0 22px 12px;padding:14px 16px;border-radius:16px;border:1px solid rgba(201,135,126,.25);background:rgba(201,135,126,.06);display:flex;gap:12px;align-items:center;animation:up .3s ease both;cursor:pointer;transition:all .18s}
+.sale-notif:hover{border-color:var(--blush);background:rgba(201,135,126,.1)}
+.sale-notif-icon{font-size:26px;flex-shrink:0}
+.sale-notif-name{font-size:14px;font-weight:500}
+.sale-notif-detail{font-size:12px;color:var(--muted);margin-top:2px}
+.sale-notif-badge{flex-shrink:0;padding:5px 12px;border-radius:20px;background:var(--blush);color:white;font-size:11px;font-weight:600}
+
+/* ═══════════════════════════════
+   DISCOVER TAB
+═══════════════════════════════ */
+.prompt-wrap{padding:0 22px 18px;display:flex;gap:10px;align-items:flex-end}
+.prompt-box{flex:1;border:1.5px solid var(--border);border-radius:14px;padding:12px 15px;font-size:13.5px;font-family:'Epilogue',sans-serif;color:var(--ink);background:white;outline:none;resize:none;line-height:1.5;transition:border-color .2s}
+.prompt-box:focus{border-color:var(--gold)}
+.go-btn{width:48px;height:48px;border-radius:13px;background:var(--ink);border:none;cursor:pointer;color:var(--gold);font-size:24px;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.go-btn:hover{background:var(--gold);color:var(--ink)}
+.go-btn:disabled{opacity:.35;cursor:not-allowed}
+.outfit-card{margin:0 22px 16px;border-radius:18px;overflow:hidden;border:1px solid var(--border);background:white;box-shadow:var(--sh);animation:up .35s ease both}
+.outfit-top{background:linear-gradient(135deg,var(--ink),var(--ink2));padding:16px 20px;display:flex;justify-content:space-between;align-items:flex-start}
+.outfit-name{font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--cream)}
+.outfit-vibe{font-size:10px;color:var(--gold2);letter-spacing:.14em;text-transform:uppercase;margin-top:4px}
+.style-score{background:rgba(184,147,90,.18);border:1px solid rgba(184,147,90,.3);border-radius:10px;padding:5px 12px;text-align:center;flex-shrink:0}
+.style-score-n{font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--gold2)}
+.style-score-l{font-size:9px;color:var(--muted);letter-spacing:.08em}
+.piece{padding:13px 18px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s}
+.piece:last-child{border-bottom:none}
+.piece:hover{background:var(--cream)}
+.piece-r1{display:flex;align-items:center;gap:10px}
+.p-icon{font-size:22px;flex-shrink:0}
+.p-name{font-size:13.5px;font-weight:500;flex:1}
+.p-price{font-size:12px;color:var(--gold);font-weight:500}
+.p-arr{font-size:11px;color:var(--muted);transition:transform .2s}
+.piece.open .p-arr{transform:rotate(180deg)}
+.p-desc{font-size:12px;color:var(--muted);line-height:1.55;margin:8px 0}
+.p-btns{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:4px}
+.p-buy{padding:5px 11px;border-radius:20px;border:1px solid var(--border);font-size:11px;color:var(--ink2);background:var(--cream);cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15px;text-decoration:none;font-family:'Epilogue',sans-serif}
+.p-buy:hover{background:var(--ink);color:var(--cream)}
+.p-dot{width:5px;height:5px;border-radius:50%;background:var(--gold);flex-shrink:0}
+.p-similar{padding:5px 11px;border-radius:20px;border:1px solid var(--gold3);font-size:11px;color:var(--gold);background:rgba(184,147,90,.07);cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s;font-family:'Epilogue',sans-serif}
+.p-similar:hover{background:var(--gold);color:white}
+.p-alert{padding:5px 11px;border-radius:20px;border:1px solid var(--border);font-size:11px;color:var(--muted);background:white;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s;font-family:'Epilogue',sans-serif}
+.p-alert.on{background:rgba(143,166,138,.12);color:var(--sage);border-color:rgba(143,166,138,.3)}
+
+/* ═══════════════════════════════
+   WARDROBE TAB
+═══════════════════════════════ */
+.w-stats{display:flex;gap:8px;padding:0 22px 16px}
+.stat-box{flex:1;padding:14px 10px;border-radius:14px;border:1px solid var(--border);background:white;text-align:center;box-shadow:var(--sh)}
+.stat-n{font-family:'Cormorant Garamond',serif;font-size:28px}
+.stat-l{font-size:10px;color:var(--muted);letter-spacing:.07em;margin-top:2px}
+.w-filters{display:flex;gap:6px;padding:0 22px 14px;overflow-x:auto;scrollbar-width:none}
+.w-filters::-webkit-scrollbar{display:none}
+.w-filter{padding:6px 14px;border-radius:20px;border:1px solid var(--border);background:white;font-size:11.5px;cursor:pointer;transition:all .15s;white-space:nowrap;font-family:'Epilogue',sans-serif}
+.w-filter.on{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+.w-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 22px}
+.w-item{border-radius:14px;overflow:hidden;border:1px solid var(--border);background:white;cursor:pointer;transition:all .2s;box-shadow:var(--sh)}
+.w-item:hover{transform:translateY(-2px);box-shadow:var(--sh2)}
+.w-thumb{height:115px;display:flex;align-items:center;justify-content:center;font-size:42px;background:var(--warm);position:relative;overflow:hidden}
+.w-thumb img{width:100%;height:100%;object-fit:cover;object-position:top}
+.w-worn{position:absolute;bottom:5px;right:6px;background:rgba(12,10,8,.55);border-radius:8px;padding:2px 7px;font-size:10px;color:white}
+.w-unworn-tag{position:absolute;top:5px;left:6px;background:var(--blush);border-radius:8px;padding:2px 7px;font-size:9px;color:white;letter-spacing:.04em}
+.w-info{padding:10px 12px}
+.w-name{font-size:13px;font-weight:500}
+.w-brand{font-size:11px;color:var(--muted);margin-top:1px}
+.w-tag{display:inline-block;margin-top:5px;font-size:10px;padding:2px 8px;border-radius:10px;background:var(--warm2);color:var(--gold);letter-spacing:.04em}
+.w-add-btn{margin:0 22px 14px;padding:14px;border-radius:14px;background:var(--ink);color:var(--cream);border:none;cursor:pointer;font-family:'Epilogue',sans-serif;font-size:13.5px;letter-spacing:.07em;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .2s;width:calc(100% - 44px);box-shadow:var(--sh2)}
+.w-add-btn:hover{background:var(--gold);color:var(--ink)}
+.donate-section{margin:14px 22px;padding:16px;border-radius:16px;border:1px solid rgba(201,135,126,.25);background:rgba(201,135,126,.06)}
+.donate-title{font-size:12px;font-weight:600;color:var(--blush);letter-spacing:.06em;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.donate-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(201,135,126,.1)}
+.donate-row:last-child{border-bottom:none}
+.donate-name{flex:1;font-size:13px}
+.donate-actions{display:flex;gap:6px}
+.donate-action-btn{padding:4px 10px;border-radius:8px;border:none;font-size:11px;cursor:pointer;font-family:'Epilogue',sans-serif;transition:all .15s}
+.donate-sell{background:var(--blush);color:white}
+.donate-donate{background:var(--sage);color:white}
+
+/* ═══════════════════════════════
+   TRY-ON TAB
+═══════════════════════════════ */
+.tryon-stage{
+  position:relative;border-radius:22px;overflow:hidden;
+  background:linear-gradient(155deg,#EDE6DC,#D8CCBA);
+  min-height:400px;display:flex;align-items:center;justify-content:center;
+  box-shadow:var(--sh3);margin:18px 22px 0;
+}
+.ring{position:absolute;border-radius:50%;border:1px solid rgba(184,147,90,.12)}
+.ring:nth-child(1){width:300px;height:300px}
+.ring:nth-child(2){width:210px;height:210px}
+.ring:nth-child(3){width:130px;height:130px}
+.tryon-user-img{position:relative;z-index:3;width:150px;height:250px;object-fit:cover;object-position:top;border-radius:18px;border:3px solid white;box-shadow:var(--sh3)}
+.garment-layer{position:absolute;z-index:4;top:50%;left:50%;transform:translate(-50%,-50%);width:178px;height:280px;pointer-events:none;display:flex;align-items:center;justify-content:center}
+.garment-img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:14px;mix-blend-mode:multiply;opacity:.9}
+.garment-img.mode-walk{animation:walk 0.8s ease-in-out infinite alternate}
+.garment-img.mode-wave{animation:fabricWave 2.2s ease-in-out infinite}
+.garment-img.mode-wind{animation:windBlow 1.8s ease-in-out infinite}
+.garment-img.mode-turn{animation:spin360 3s linear infinite}
+@keyframes walk{0%{transform:scaleY(1) skewX(0) translateY(0) rotate(0)}50%{transform:scaleY(1.015) skewX(1.2deg) translateY(-5px) rotate(.5deg)}100%{transform:scaleY(.985) skewX(-1deg) translateY(4px) rotate(-.4deg)}}
+@keyframes fabricWave{0%{transform:scaleY(1) skewX(0) translateY(0)}20%{transform:scaleY(1.02) skewX(1.5deg) translateY(-4px)}50%{transform:scaleY(.98) skewX(-1deg) translateY(3px)}100%{transform:scaleY(1) skewX(0) translateY(0)}}
+@keyframes windBlow{0%{transform:skewX(0) scaleX(1)}25%{transform:skewX(2.5deg) scaleX(1.01)}75%{transform:skewX(-1.5deg) scaleX(.99)}100%{transform:skewX(0) scaleX(1)}}
+@keyframes spin360{0%{transform:perspective(800px) rotateY(0deg)}100%{transform:perspective(800px) rotateY(360deg)}}
+.stage-badges{position:absolute;top:12px;right:12px;display:flex;flex-direction:column;gap:5px;z-index:10}
+.sbadge{background:rgba(12,10,8,.55);backdrop-filter:blur(10px);border-radius:18px;padding:4px 10px;font-size:10px;color:var(--cream);letter-spacing:.06em;border:1px solid rgba(255,255,255,.08)}
+.sbadge.gold{background:rgba(184,147,90,.25);border-color:rgba(184,147,90,.4);color:var(--gold2)}
+.angle-bar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:10}
+.angle-btn{padding:5px 13px;border-radius:18px;background:rgba(12,10,8,.5);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.1);color:rgba(249,245,239,.7);font-size:10px;letter-spacing:.08em;cursor:pointer;transition:all .18s;font-family:'Epilogue',sans-serif}
+.angle-btn.on{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+.stage-placeholder{display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--muted);z-index:2;text-align:center;padding:20px}
+.stage-placeholder-icon{font-size:52px;margin-bottom:6px}
+.stage-placeholder-text{font-size:13px;line-height:1.7;max-width:200px}
+.tryon-controls{margin:0 22px}
+.upload-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.upload-box{border:1.5px dashed var(--border);border-radius:14px;padding:16px 12px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;transition:all .2s;background:white;text-align:center}
+.upload-box:hover{border-color:var(--gold);background:var(--cream)}
+.upload-box.loaded{border-style:solid;border-color:var(--sage);background:rgba(143,166,138,.07)}
+.upload-box-icon{font-size:26px}
+.upload-box-label{font-size:11.5px;color:var(--muted);line-height:1.5;font-weight:500}
+.upload-box.loaded .upload-box-label{color:var(--sage)}
+.upload-thumb{width:100%;height:58px;object-fit:cover;object-position:top;border-radius:8px;margin-top:4px}
+.motion-bar{display:flex;gap:7px;margin-top:12px;flex-wrap:wrap}
+.motion-btn{padding:7px 13px;border-radius:20px;border:1px solid var(--border);background:white;font-size:11px;cursor:pointer;transition:all .18s;font-family:'Epilogue',sans-serif;display:flex;align-items:center;gap:5px}
+.motion-btn:hover,.motion-btn.on{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+.analysis-card{margin:14px 22px;border-radius:18px;background:linear-gradient(135deg,var(--ink),var(--ink2));padding:20px;box-shadow:var(--sh3);animation:up .4s ease}
+.analysis-label{font-size:10px;letter-spacing:.15em;color:var(--gold2);text-transform:uppercase;margin-bottom:12px}
+.analysis-text{font-size:13px;color:var(--cream);line-height:1.75}
+.score-row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.score-pill{flex:1;min-width:65px;padding:12px 8px;border-radius:12px;background:rgba(255,255,255,.06);text-align:center;border:1px solid rgba(255,255,255,.06)}
+.score-val{font-family:'Cormorant Garamond',serif;font-size:26px;color:var(--gold2)}
+.score-key{font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:.07em}
+.analysis-tips{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
+.tip-item{font-size:12px;color:var(--cream);opacity:.82;margin-bottom:7px;padding-left:14px;border-left:2px solid var(--gold);line-height:1.5}
+.buy-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+.buy-chip{padding:5px 12px;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);font-size:11px;color:var(--cream);text-decoration:none;transition:all .15s;display:inline-flex;align-items:center;gap:5px}
+.buy-chip:hover{background:var(--gold);color:var(--ink)}
+.buy-dot{width:5px;height:5px;border-radius:50%;background:var(--gold);flex-shrink:0}
+.action-row-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 22px}
+.action-card{border-radius:14px;border:1px solid var(--border);background:white;padding:14px 10px;text-align:center;cursor:pointer;transition:all .18s;box-shadow:var(--sh)}
+.action-card:hover{border-color:var(--gold);box-shadow:0 4px 20px rgba(184,147,90,.15);transform:translateY(-2px)}
+.action-icon{font-size:24px;margin-bottom:6px}
+.action-label{font-size:11px;font-weight:500}
+.action-sub{font-size:10px;color:var(--muted);margin-top:2px}
+`;
+
+/* ─────────────────────────────────────────────
+   DATA
+───────────────────────────────────────────── */
+const OCCASIONS = ["Date Night","Work Meeting","Brunch","Evening Out","Weekend","Interview","Wedding Guest","Holiday","Gym","Travel"];
+const WARDROBE_DATA = [
+  { icon:"👗", name:"Silk Midi Dress", brand:"& Other Stories", tag:"Evening", worn:12 },
+  { icon:"🧥", name:"Trench Coat", brand:"Burberry", tag:"Outerwear", worn:31 },
+  { icon:"👖", name:"Wide Leg Trousers", brand:"Arket", tag:"Bottoms", worn:8 },
+  { icon:"👟", name:"White Sneakers", brand:"Veja", tag:"Footwear", worn:44 },
+  { icon:"👛", name:"Mini Shoulder Bag", brand:"Mango", tag:"Bag", worn:2 },
+  { icon:"🧣", name:"Cashmere Scarf", brand:"COS", tag:"Accessories", worn:1 },
+  { icon:"👠", name:"Strappy Heels", brand:"Zara", tag:"Footwear", worn:5 },
+  { icon:"🧤", name:"Leather Gloves", brand:"Uniqlo", tag:"Accessories", worn:0 },
+];
+const SHOP_FILTERS = ["All","Dresses","Tops","Trousers","Outerwear","Footwear","Bags","Sale"];
+const SALE_NOTIFS = [
+  { icon:"👗", name:"Pleated Midi Skirt", brand:"Zara", save:"40% off", price:"£29.99" },
+  { icon:"🧥", name:"Wool Blazer", brand:"Arket", save:"25% off", price:"£138" },
+  { icon:"🥿", name:"Ballet Flats", brand:"Mango", save:"30% off", price:"£55" },
+];
+const MOTIONS = [{id:"still",label:"Still",icon:"🧍"},{id:"walk",label:"Walking",icon:"🚶"},{id:"wave",label:"Fabric",icon:"🌊"},{id:"wind",label:"Wind",icon:"💨"},{id:"turn",label:"360°",icon:"🔄"}];
+const ANGLES = ["Front","Side","Back"];
+const MONTHS_N = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+/* ─────────────────────────────────────────────
+   WEATHER UTILS
+───────────────────────────────────────────── */
+const WMO_MAP = {
+  0:"☀️",1:"🌤️",2:"⛅",3:"☁️",
+  45:"🌫️",48:"🌫️",
+  51:"🌦️",53:"🌦️",55:"🌧️",
+  61:"🌧️",63:"🌧️",65:"🌧️",
+  71:"🌨️",73:"🌨️",75:"❄️",
+  80:"🌦️",81:"🌦️",82:"⛈️",
+  95:"⛈️",96:"⛈️",99:"⛈️"
+};
+const WMO_DESC = {
+  0:"Clear sky",1:"Mainly clear",2:"Partly cloudy",3:"Overcast",
+  45:"Foggy",48:"Icy fog",
+  51:"Light drizzle",53:"Drizzle",55:"Heavy drizzle",
+  61:"Light rain",63:"Moderate rain",65:"Heavy rain",
+  71:"Light snow",73:"Snow",75:"Heavy snow",
+  80:"Rain showers",81:"Rain showers",82:"Heavy showers",
+  95:"Thunderstorm",96:"Thunderstorm",99:"Thunderstorm"
+};
+function weatherIcon(code) { return WMO_MAP[code] || "🌡️"; }
+function weatherDesc(code) { return WMO_DESC[code] || "Unknown"; }
+function dayName(offset) {
+  const d = new Date(); d.setDate(d.getDate()+offset);
+  return offset===0?"Today":offset===1?"Tmrw":["Su","Mo","Tu","We","Th","Fr","Sa"][d.getDay()];
+}
+
+async function fetchWeather(lat, lon) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`;
+  const r = await fetch(url);
+  return r.json();
+}
+
+async function getLocation() {
+  return new Promise((res, rej) => navigator.geolocation.getCurrentPosition(
+    p => res({ lat: p.coords.latitude, lon: p.coords.longitude }),
+    () => res({ lat: 51.5, lon: -0.12 }) // London fallback
+  ));
+}
+
+async function reverseGeocode(lat, lon) {
+  try {
+    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${lat},${lon}&count=1`);
+    const r2 = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`);
+    const d = await r2.json();
+    return d.address?.city || d.address?.town || d.address?.county || "Your location";
+  } catch { return "Your location"; }
+}
+
+/* ─────────────────────────────────────────────
+   AI UTILS
+───────────────────────────────────────────── */
+async function callAI(messages, system, maxTokens=1000) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ model:"claude-sonnet-4-20250514", max_tokens:maxTokens, system, messages }),
+  });
+  const d = await r.json();
+  return d.content.map(b=>b.text||"").join("");
+}
+
+async function getWeatherOutfits(weather, wardrobe) {
+  const sys = `Expert stylist. Return ONLY a JSON array of 2 outfit objects. No markdown.
+Each: { name, weatherNote, pieces:[{icon,name,fromWardrobe:bool,brand,buyUrl}] (4-5 pieces) }
+fromWardrobe=true means it's from the user's existing wardrobe. Only mark fromWardrobe:true if the item name closely matches something in the wardrobe list.`;
+  const msg = `Weather: ${weather.temp}°C, ${weather.desc}, Wind: ${weather.wind}km/h, Humidity: ${weather.humidity}%.
+Wardrobe: ${wardrobe.map(w=>w.name).join(", ")}.
+Suggest 2 complete outfits. Use wardrobe pieces where possible (mark fromWardrobe:true). Add any missing pieces with a brand and buy URL.`;
+  const t = await callAI([{role:"user",content:msg}], sys);
+  return JSON.parse(t.replace(/```json|```/g,"").trim());
+}
+
+async function getStyleDNA(imgB64) {
+  const sys = `Expert colour analyst and personal stylist. Return ONLY JSON: {
+  seasonType, colourPalette:[{name,hex,label,percentage}x5], bestColours:[str], avoidColours:[str],
+  bestStyles:[str], avoidStyles:[str], analysis, colourSeason
+}`;
+  const parts = [{type:"image",source:{type:"base64",media_type:"image/jpeg",data:imgB64}},{type:"text",text:"Analyse this person's colouring (skin tone, undertone, hair, eyes) and determine their colour season. Provide their ideal colour palette, best clothing colours, styles that suit them, and what to avoid."}];
+  const t = await callAI([{role:"user",content:parts}], sys, 900);
+  return JSON.parse(t.replace(/```json|```/g,"").trim());
+}
+
+async function getShopItems(query, wardrobe) {
+  const sys = `Expert fashion shopper and stylist. Return ONLY a JSON array of 3 items to buy. No markdown.
+Each: { icon, name, brand, price, wasPrice, saving, isSale, outfitName, outfitPieces:[{icon,name,fromWardrobe:bool}x3], buyUrl, matchItems:[{icon,name,brand,fromWardrobe:bool,buyUrl}x3] }`;
+  const msg = `User wants: "${query}". Their wardrobe includes: ${wardrobe.map(w=>w.name).join(", ")}.
+For each shop item, show how it forms an outfit (using wardrobe pieces where possible) and suggest 3 matching items (note if from wardrobe). Use real brand names and realistic URLs.`;
+  const t = await callAI([{role:"user",content:msg}], sys);
+  return JSON.parse(t.replace(/```json|```/g,"").trim());
+}
+
+async function getOutfits(prompt) {
+  const sys = `Expert personal stylist. Return ONLY a JSON array of 2 outfits. No markdown.
+Each: { name, vibe, score(1-10), pieces:[{icon,name,desc,priceRange,buyFrom:[{brand,url}x3],similar:[{brand,url,price}x2]}x4-5] }`;
+  const t = await callAI([{role:"user",content:prompt}], sys);
+  return JSON.parse(t.replace(/```json|```/g,"").trim());
+}
+
+async function analyzeTryOn(userB64, garmentB64) {
+  const sys = `Expert fashion AI. Return ONLY JSON: { styleNotes, fit, scores:{fit,style,versatility,confidence}, suggestions:[3 tips], buyFrom:[{brand,url,approxPrice}x3] }`;
+  const parts = [];
+  if(userB64) parts.push({type:"image",source:{type:"base64",media_type:"image/jpeg",data:userB64}});
+  if(garmentB64) parts.push({type:"image",source:{type:"base64",media_type:"image/jpeg",data:garmentB64}});
+  parts.push({type:"text",text: userB64&&garmentB64?"Analyse how this garment fits and looks on this person. Be specific.":garmentB64?"Analyse this garment for fit, style, and where to buy.":"Provide a general virtual try-on analysis."});
+  const t = await callAI([{role:"user",content:parts}], sys, 900);
+  return JSON.parse(t.replace(/```json|```/g,"").trim());
+}
+
+function toB64(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(",")[1]);r.onerror=rej;r.readAsDataURL(file);})}
+function toURL(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file);})}
+
+/* ─────────────────────────────────────────────
+   PIECE ROW
+───────────────────────────────────────────── */
+function PieceRow({piece}) {
+  const [open,setOpen]=useState(false);
+  const [showSim,setShowSim]=useState(false);
+  const [alerted,setAlerted]=useState(false);
+  return (
+    <div className={`piece${open?" open":""}`} onClick={()=>setOpen(o=>!o)}>
+      <div className="piece-r1">
+        <span className="p-icon">{piece.icon}</span>
+        <span className="p-name">{piece.name}</span>
+        <span className="p-price">{piece.priceRange}</span>
+        <span className="p-arr">▾</span>
+      </div>
+      {open&&<div onClick={e=>e.stopPropagation()}>
+        <div className="p-desc">{piece.desc}</div>
+        <div className="p-btns">{piece.buyFrom?.map((b,i)=><a key={i} className="p-buy" href={b.url} target="_blank" rel="noopener noreferrer"><span className="p-dot"/>{b.brand}</a>)}</div>
+        <div className="p-btns" style={{marginTop:6}}>
+          <button className="p-similar" onClick={()=>setShowSim(s=>!s)}>✦ {showSim?"Hide":"Shop similar"}</button>
+          <button className={`p-alert${alerted?" on":""}`} onClick={()=>setAlerted(a=>!a)}>{alerted?"🔔 Alert set":"🔕 Price alert"}</button>
+        </div>
+        {showSim&&piece.similar?.map((s,i)=><a key={i} className="p-buy" style={{display:"inline-flex",marginTop:6}} href={s.url} target="_blank" rel="noopener noreferrer"><span className="p-dot" style={{background:"var(--sage)"}}/>{s.brand} · {s.price}</a>)}
+      </div>}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════
+   WEATHER TAB
+═══════════════════════════════════ */
+function WeatherTab() {
+  const [weather,setWeather]=useState(null);
+  const [forecast,setForecast]=useState([]);
+  const [location,setLocation]=useState("Getting location…");
+  const [outfits,setOutfits]=useState([]);
+  const [loading,setLoading]=useState(false);
+  const [weatherLoading,setWeatherLoading]=useState(true);
+  const wardrobe = WARDROBE_DATA;
+
+  useEffect(()=>{
+    (async()=>{
+      try {
+        const {lat,lon} = await getLocation();
+        const [data, city] = await Promise.all([fetchWeather(lat,lon), reverseGeocode(lat,lon)]);
+        setLocation(city);
+        const c = data.current;
+        const w = {
+          temp: Math.round(c.temperature_2m),
+          feels: Math.round(c.apparent_temperature),
+          code: c.weather_code,
+          desc: weatherDesc(c.weather_code),
+          icon: weatherIcon(c.weather_code),
+          wind: Math.round(c.wind_speed_10m),
+          humidity: c.relative_humidity_2m,
+        };
+        setWeather(w);
+        const fc = data.daily.time.slice(0,5).map((t,i)=>({
+          day: dayName(i),
+          icon: weatherIcon(data.daily.weather_code[i]),
+          max: Math.round(data.daily.temperature_2m_max[i]),
+          min: Math.round(data.daily.temperature_2m_min[i]),
+        }));
+        setForecast(fc);
+      } catch(e){ setLocation("London"); setWeather({temp:15,feels:13,code:2,desc:"Partly cloudy",icon:"⛅",wind:12,humidity:68}); }
+      setWeatherLoading(false);
+    })();
+  },[]);
+
+  const buildOutfits = async()=>{
+    if(!weather)return;
+    setLoading(true); setOutfits([]);
+    try { setOutfits(await getWeatherOutfits(weather,wardrobe)); }
+    catch(e){ console.error(e); }
+    setLoading(false);
+  };
+
+  return (
+    <div>
+      {/* WEATHER HERO */}
+      <div className="weather-hero">
+        <div className="weather-bg-orb"/>
+        {weatherLoading ? (
+          <div style={{padding:40,textAlign:"center"}}>
+            <div className="dots"><span/><span/><span/></div>
+            <div style={{color:"rgba(255,255,255,.5)",fontSize:13,marginTop:10}}>Getting your weather…</div>
+          </div>
+        ) : weather && (
+          <>
+            <div className="weather-top">
+              <div>
+                <div className="weather-location">📍 {location}</div>
+                <div className="weather-temp">{weather.temp}°</div>
+                <div className="weather-desc">{weather.desc}</div>
+                <div className="weather-feels">Feels like {weather.feels}°C</div>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6}}>
+                <div className="weather-icon-big">{weather.icon}</div>
+              </div>
+            </div>
+            <div className="weather-pills">
+              <div className="weather-pill">💨 {weather.wind} km/h</div>
+              <div className="weather-pill">💧 {weather.humidity}%</div>
+              <div className="weather-pill">{weather.temp<=5?"🧥 Very cold":weather.temp<=12?"🌬️ Cold":weather.temp<=18?"🍃 Mild":weather.temp<=24?"☀️ Warm":"🌡️ Hot"}</div>
+            </div>
+            {forecast.length>0&&(
+              <div className="weather-forecast-row">
+                {forecast.map((f,i)=>(
+                  <div key={i} className="wf-day">
+                    <div className="wf-day-name">{f.day}</div>
+                    <div className="wf-day-icon">{f.icon}</div>
+                    <div className="wf-day-temp">{f.max}°</div>
+                    <div className="wf-day-low">{f.min}°</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* OUTFIT BUILDER */}
+      <div style={{padding:"18px 22px 0"}}>
+        <button className="btn-dark" onClick={buildOutfits} disabled={loading||!weather}>
+          {loading?<><span className="dots"><span/><span/><span/></span>Building outfits…</>:"🌤 Build Outfits For Today's Weather"}
+        </button>
+      </div>
+
+      {/* SALE NOTIFS */}
+      <div className="sec" style={{paddingBottom:10}}>
+        <span className="sec-title">Sale Alerts</span>
+        <span className="sec-sub" style={{color:"var(--blush)"}}>3 new</span>
+      </div>
+      {SALE_NOTIFS.map((n,i)=>(
+        <div key={i} className="sale-notif" style={{animationDelay:`${i*60}ms`}}>
+          <div className="sale-notif-icon">{n.icon}</div>
+          <div style={{flex:1}}>
+            <div className="sale-notif-name">{n.name}</div>
+            <div className="sale-notif-detail">{n.brand} · Now {n.price}</div>
+          </div>
+          <div className="sale-notif-badge">{n.save}</div>
+        </div>
+      ))}
+
+      {/* AI OUTFITS */}
+      {outfits.length>0&&(
+        <>
+          <div className="sec" style={{paddingTop:14}}>
+            <span className="sec-title">Today's outfits</span>
+            <span className="sec-sub">{weather?.desc} · {weather?.temp}°C</span>
+          </div>
+          {outfits.map((o,i)=>(
+            <div key={i} className="w-outfit-card" style={{animationDelay:`${i*80}ms`}}>
+              <div className="w-outfit-hdr">
+                <div>
+                  <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:17}}>{o.name}</div>
+                  <div className="w-outfit-weather">{weather?.icon} Suited for {weather?.desc}</div>
+                </div>
+              </div>
+              <div className="w-outfit-pieces">
+                {o.pieces?.map((p,j)=>(
+                  <div key={j} className="w-piece-pill">
+                    <span className="w-piece-icon">{p.icon}</span>
+                    <div>
+                      <div style={{fontSize:12,fontWeight:500}}>{p.name}</div>
+                      {p.fromWardrobe
+                        ? <div className="w-wardrobe-tag">✓ Your wardrobe</div>
+                        : <div style={{fontSize:10,color:"var(--muted)"}}>{p.brand}</div>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="w-outfit-actions">
+                <button className="w-action-btn">📅 Plan it</button>
+                <button className="w-action-btn">🛍 Shop missing</button>
+                <button className="w-action-btn primary">🪄 Try on</button>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════
+   STYLE DNA TAB
+═══════════════════════════════════ */
+function StyleDNATab() {
+  const [imgURL,setImgURL]=useState(null);
+  const [imgB64,setImgB64]=useState(null);
+  const [loading,setLoading]=useState(false);
+  const [dna,setDna]=useState(null);
+  const [err,setErr]=useState("");
+  const fileRef=useRef();
+
+  const loadImg=async(file)=>{ setImgURL(await toURL(file)); setImgB64(await toB64(file)); };
+  const analyse=async()=>{
+    if(!imgB64)return;
+    setLoading(true); setDna(null); setErr("");
+    try { setDna(await getStyleDNA(imgB64)); }
+    catch { setErr("Analysis failed — try again."); }
+    setLoading(false);
+  };
+
+  return (
+    <div>
+      <div className="sec"><span className="sec-title">Style DNA</span><span className="sec-sub">Colour & style analysis</span></div>
+
+      <div className="dna-hero">
+        <div className="dna-stage">
+          <div className="dna-rings"><span/><span/></div>
+          {imgURL
+            ? <img src={imgURL} className="dna-user-img" alt="Your photo"/>
+            : <div className="dna-placeholder">
+                <div className="dna-placeholder-icon">🎨</div>
+                <div style={{fontSize:13,lineHeight:1.6,maxWidth:200}}>Upload a clear selfie — we'll analyse your colour season, ideal palette, and styles that suit you</div>
+              </div>}
+        </div>
+        <div className="dna-upload-area">
+          <input type="file" accept="image/*" ref={fileRef} onChange={e=>e.target.files[0]&&loadImg(e.target.files[0])}/>
+          <div className={`dna-upload-box${imgURL?" loaded":""}`} onClick={()=>fileRef.current.click()}>
+            <div className="dna-upload-icon">{imgURL?"✓":"🤳"}</div>
+            <div className="dna-upload-text">
+              <b>{imgURL?"Photo uploaded":"Upload your selfie"}</b>
+              {imgURL?"Tap to change photo":"Clear, natural light works best"}
+            </div>
+          </div>
+          <button className="btn-dark" style={{marginTop:12}} onClick={analyse} disabled={loading||!imgB64}>
+            {loading?<><span className="dots"><span/><span/><span/></span>Analysing your colours…</>:"✦ Analyse My Style DNA"}
+          </button>
+        </div>
+      </div>
+
+      {err&&<div className="empty"><div className="empty-text">⚠️ {err}</div></div>}
+
+      {dna&&(
+        <div className="dna-result" style={{marginTop:16}}>
+          {/* Season badge */}
+          <div style={{marginBottom:14,padding:"14px 18px",borderRadius:16,background:"linear-gradient(135deg,var(--ink),var(--ink2))",display:"flex",alignItems:"center",gap:14}}>
+            <div style={{fontSize:42}}>🎨</div>
+            <div>
+              <div style={{fontSize:10,letterSpacing:".14em",color:"var(--gold2)",textTransform:"uppercase",marginBottom:4}}>Colour Season</div>
+              <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:24,color:"var(--cream)"}}>{dna.colourSeason}</div>
+              <div style={{fontSize:12,color:"rgba(249,245,239,.6)",marginTop:3}}>{dna.seasonType}</div>
+            </div>
+          </div>
+
+          {/* Colour Palette */}
+          <div className="dna-card">
+            <div className="dna-card-title">Your Colour Palette</div>
+            <div className="palette-row">
+              {dna.colourPalette?.map((s,i)=>(
+                <div key={i} className="palette-swatch" style={{background:s.hex+"18",border:`1px solid ${s.hex}30`}}>
+                  <div className="swatch-color" style={{background:s.hex}}/>
+                  <div className="swatch-label">{s.label}</div>
+                  <div className="swatch-pct">{s.name}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Best & Avoid */}
+          <div className="dna-card">
+            <div className="dna-card-title">Colours For You</div>
+            <div style={{fontSize:12,color:"var(--muted)",marginBottom:8}}>Best matches</div>
+            <div className="style-tags">{dna.bestColours?.map((c,i)=><span key={i} className="style-tag good">✓ {c}</span>)}</div>
+            <div style={{fontSize:12,color:"var(--muted)",margin:"12px 0 8px"}}>To avoid</div>
+            <div className="style-tags">{dna.avoidColours?.map((c,i)=><span key={i} className="style-tag avoid">✕ {c}</span>)}</div>
+          </div>
+
+          {/* Style */}
+          <div className="dna-card">
+            <div className="dna-card-title">Styles That Suit You</div>
+            <div className="dna-card-text">{dna.analysis}</div>
+            <div className="style-tags" style={{marginTop:10}}>{dna.bestStyles?.map((s,i)=><span key={i} className="style-tag good">✓ {s}</span>)}</div>
+            <div style={{fontSize:12,color:"var(--muted)",margin:"10px 0 8px"}}>Styles to avoid</div>
+            <div className="style-tags">{dna.avoidStyles?.map((s,i)=><span key={i} className="style-tag avoid">✕ {s}</span>)}</div>
+          </div>
+        </div>
+      )}
+
+      {!dna&&!loading&&!err&&(
+        <div className="empty">
+          <div className="empty-icon">🌈</div>
+          <div className="empty-text">Upload your photo and get a full AI analysis of your colour season, ideal palette, and the styles that suit you best</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════
+   SHOP BROWSER TAB
+═══════════════════════════════════ */
+function ShopTab() {
+  const [query,setQuery]=useState("");
+  const [filter,setFilter]=useState("All");
+  const [loading,setLoading]=useState(false);
+  const [items,setItems]=useState([]);
+  const [saved,setSaved]=useState({});
+  const [err,setErr]=useState("");
+
+  const search=async()=>{
+    if(!query.trim())return;
+    setLoading(true); setItems([]); setErr("");
+    try { setItems(await getShopItems(query,WARDROBE_DATA)); }
+    catch { setErr("Couldn't load items — try again."); }
+    setLoading(false);
+  };
+
+  const SUGGEST_QUERIES = ["Linen summer dress","Work blazer","Casual weekend outfit","Date night look","Holiday wardrobe"];
+
+  return (
+    <div>
+      <div className="sec"><span className="sec-title">Shop Browser</span><span className="sec-sub">AI curated</span></div>
+
+      {/* SALE NOTIFS */}
+      {SALE_NOTIFS.map((n,i)=>(
+        <div key={i} className="sale-notif" style={{animationDelay:`${i*50}ms`}}>
+          <div className="sale-notif-icon">{n.icon}</div>
+          <div style={{flex:1}}><div className="sale-notif-name">{n.name}</div><div className="sale-notif-detail">{n.brand} · Now {n.price}</div></div>
+          <div className="sale-notif-badge">{n.save}</div>
+        </div>
+      ))}
+
+      <div className="shop-search-bar">
+        <input className="shop-search-input" placeholder="Search for a piece or describe a look…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")search();}}/>
+        <button className="shop-search-btn" onClick={search} disabled={loading||!query.trim()}>✦</button>
+      </div>
+
+      <div className="shop-filters">
+        {SHOP_FILTERS.map(f=><button key={f} className={`shop-filter${filter===f?" on":""}`} onClick={()=>setFilter(f)}>{f}</button>)}
+      </div>
+
+      <div className="chips">
+        {SUGGEST_QUERIES.map(q=><button key={q} className={`chip${query===q?" on":""}`} onClick={()=>setQuery(q)}>{q}</button>)}
+      </div>
+
+      {loading&&<div className="loader-row"><span className="dots"><span/><span/><span/></span>Browsing and building outfits…</div>}
+      {err&&<div className="empty"><div className="empty-icon">⚠️</div><div className="empty-text">{err}</div></div>}
+
+      {items.map((item,i)=>(
+        <div key={i} className="shop-item" style={{animationDelay:`${i*80}ms`}}>
+          {/* PREVIEW */}
+          <div className="shop-item-preview">
+            <div className="shop-item-garment-col">{item.icon||"👗"}</div>
+            <div className="shop-item-outfit-col">
+              <div className="shop-item-outfit-label">{item.outfitName}</div>
+              <div className="shop-item-pieces-mini">
+                {item.outfitPieces?.map((p,j)=>(
+                  <div key={j} className="shop-mini-piece">
+                    <span>{p.icon}</span>{p.name}
+                    {p.fromWardrobe&&<span style={{fontSize:9,background:"rgba(143,166,138,.3)",borderRadius:6,padding:"1px 5px",marginLeft:4}}>✓ yours</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="shop-item-badge">NEW IN</div>
+            {item.isSale&&<div className="shop-item-sale-badge">SALE</div>}
+          </div>
+
+          {/* INFO */}
+          <div className="shop-item-info">
+            <div className="shop-item-name">{item.name}</div>
+            <div className="shop-item-brand">{item.brand}</div>
+            <div className="shop-item-price-row">
+              <span className="shop-item-price">{item.price}</span>
+              {item.wasPrice&&<span className="shop-item-was">{item.wasPrice}</span>}
+              {item.saving&&<span className="shop-item-save">{item.saving}</span>}
+            </div>
+            <div className="shop-item-actions">
+              <a className="shop-buy-btn" href={item.buyUrl||"#"} target="_blank" rel="noopener noreferrer">
+                🛍 Buy from {item.brand}
+              </a>
+              <button className={`shop-save-btn${saved[i]?" saved":""}`} onClick={()=>setSaved(s=>({...s,[i]:!s[i]}))}>
+                {saved[i]?"❤️":"🤍"}
+              </button>
+            </div>
+          </div>
+
+          {/* MATCH WITH */}
+          {item.matchItems?.length>0&&(
+            <div className="shop-match-section">
+              <div className="shop-match-title">Wear it with</div>
+              <div className="shop-match-items">
+                {item.matchItems.map((m,j)=>(
+                  <a key={j} className="shop-match-chip" href={m.buyUrl||"#"} target="_blank" rel="noopener noreferrer">
+                    <span className="match-icon">{m.icon}</span>
+                    <div>
+                      <div style={{fontSize:12,fontWeight:500}}>{m.name}</div>
+                      <div style={{fontSize:10,color:"var(--muted)"}}>{m.brand}</div>
+                    </div>
+                    {m.fromWardrobe&&<span className="wardrobe-match-tag">✓ yours</span>}
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+
+      {!loading&&!items.length&&!err&&(
+        <div className="empty">
+          <div className="empty-icon">🛍</div>
+          <div className="empty-text">Search for any piece or look — the AI finds items, shows you how to wear them with your wardrobe, and tells you exactly where to buy everything</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════
+   DISCOVER TAB
+═══════════════════════════════════ */
+function DiscoverTab() {
+  const [occ,setOcc]=useState("");
+  const [prompt,setPrompt]=useState("");
+  const [loading,setLoading]=useState(false);
+  const [outfits,setOutfits]=useState([]);
+  const [err,setErr]=useState("");
+
+  const search=async()=>{
+    if(!prompt.trim())return;
+    setLoading(true); setOutfits([]); setErr("");
+    try{setOutfits(await getOutfits(prompt));}catch{setErr("Couldn't load outfits — try again.");}
+    setLoading(false);
+  };
+
+  return (
+    <div>
+      <div className="sec"><span className="sec-title">Dress Me</span></div>
+      <div className="chips">{OCCASIONS.map(o=><button key={o} className={`chip${occ===o?" on":""}`} onClick={()=>{setOcc(o);setPrompt(o);}}>{o}</button>)}</div>
+      <div className="prompt-wrap">
+        <textarea className="prompt-box" rows={2} placeholder="Describe your occasion, vibe, weather or style goal…" value={prompt} onChange={e=>setPrompt(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();search();}}}/>
+        <button className="go-btn" onClick={search} disabled={loading||!prompt.trim()}>✦</button>
+      </div>
+      {loading&&<div className="loader-row"><span className="dots"><span/><span/><span/></span>Curating outfits…</div>}
+      {err&&<div className="empty"><div className="empty-icon">⚠️</div><div className="empty-text">{err}</div></div>}
+      {outfits.map((o,i)=>(
+        <div key={i} className="outfit-card" style={{animationDelay:`${i*80}ms`}}>
+          <div className="outfit-top">
+            <div><div className="outfit-name">{o.name}</div><div className="outfit-vibe">{o.vibe}</div></div>
+            <div className="style-score"><div className="style-score-n">{o.score}</div><div className="style-score-l">STYLE SCORE</div></div>
+          </div>
+          {o.pieces?.map((p,j)=><PieceRow key={j} piece={p}/>)}
+        </div>
+      ))}
+      {!loading&&!outfits.length&&!err&&(
+        <div className="empty"><div className="empty-icon">✦</div><div className="empty-text">Choose an occasion or describe what you're dressing for — the AI builds the full outfit with buy links for every piece</div></div>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════
+   TRY-ON TAB
+═══════════════════════════════════ */
+function TryOnTab() {
+  const [userURL,setUserURL]=useState(null);
+  const [garmentURL,setGarmentURL]=useState(null);
+  const [userB64,setUserB64]=useState(null);
+  const [garmentB64,setGarmentB64]=useState(null);
+  const [motion,setMotion]=useState("still");
+  const [angle,setAngle]=useState("Front");
+  const [loading,setLoading]=useState(false);
+  const [analysis,setAnalysis]=useState(null);
+  const [err,setErr]=useState("");
+  const userRef=useRef(); const garmentRef=useRef();
+
+  const loadFile=async(file,setURL,setB64)=>{ setURL(await toURL(file)); setB64(await toB64(file)); };
+  const analyse=async()=>{
+    setLoading(true); setAnalysis(null); setErr("");
+    try{setAnalysis(await analyzeTryOn(userB64,garmentB64));}catch{setErr("Analysis failed — please try again.");}
+    setLoading(false);
+  };
+  const hasAny=userURL||garmentURL;
+
+  return (
+    <div>
+      <div className="sec"><span className="sec-title">Virtual Try-On</span><span className="sec-sub">AI · Realistic</span></div>
+      <div className="tryon-stage">
+        <div className="ring"/><div className="ring"/><div className="ring"/>
+        {!hasAny?<div className="stage-placeholder"><div className="stage-placeholder-icon">🪄</div><div className="stage-placeholder-text">Upload your photo + snap a garment in-store to see the AI try-on with motion preview</div></div>:(
+          <div style={{position:"relative",width:"100%",height:"100%",minHeight:400,display:"flex",alignItems:"center",justifyContent:"center"}}>
+            {userURL&&<img src={userURL} className="tryon-user-img" alt="You" style={{filter:angle==="Back"?"brightness(0.95)":"none",transform:angle==="Side"?"perspective(600px) rotateY(22deg)":angle==="Back"?"scaleX(-1)":"none"}}/>}
+            {garmentURL&&<div className="garment-layer"><img src={garmentURL} className={`garment-img mode-${motion}`} alt="Garment" style={{transform:angle==="Side"?"perspective(600px) rotateY(22deg) skewX(2deg)":angle==="Back"?"scaleX(-1)":""}}/></div>}
+          </div>
+        )}
+        {hasAny&&<div className="stage-badges">{userURL&&<div className="sbadge">📸 You</div>}{garmentURL&&<div className="sbadge gold">✨ AI overlay</div>}{motion!=="still"&&<div className="sbadge gold">▶ {MOTIONS.find(m=>m.id===motion)?.label}</div>}</div>}
+        {hasAny&&<div className="angle-bar">{ANGLES.map(a=><button key={a} className={`angle-btn${angle===a?" on":""}`} onClick={()=>setAngle(a)}>{a}</button>)}</div>}
+      </div>
+      <input type="file" accept="image/*" ref={userRef} onChange={e=>e.target.files[0]&&loadFile(e.target.files[0],setUserURL,setUserB64)}/>
+      <input type="file" accept="image/*" ref={garmentRef} onChange={e=>e.target.files[0]&&loadFile(e.target.files[0],setGarmentURL,setGarmentB64)}/>
+      <div className="tryon-controls">
+        <div className="upload-row">
+          <div className={`upload-box${userURL?" loaded":""}`} onClick={()=>userRef.current.click()}>
+            <div className="upload-box-icon">{userURL?"✓":"🤳"}</div>
+            <div className="upload-box-label">{userURL?"Your photo loaded":"Upload your\nphoto / selfie"}</div>
+            {userURL&&<img src={userURL} className="upload-thumb" alt="preview"/>}
+          </div>
+          <div className={`upload-box${garmentURL?" loaded":""}`} onClick={()=>garmentRef.current.click()}>
+            <div className="upload-box-icon">{garmentURL?"✓":"📸"}</div>
+            <div className="upload-box-label">{garmentURL?"Garment loaded":"Snap in-store or\nupload garment"}</div>
+            {garmentURL&&<img src={garmentURL} className="upload-thumb" alt="preview"/>}
+          </div>
+        </div>
+        {hasAny&&<div className="motion-bar">{MOTIONS.map(m=><button key={m.id} className={`motion-btn${motion===m.id?" on":""}`} onClick={()=>setMotion(m.id)}>{m.icon} {m.label}</button>)}</div>}
+        <button className="btn-dark" style={{marginTop:14}} onClick={analyse} disabled={loading||!hasAny}>
+          {loading?<><span className="dots"><span/><span/><span/></span>Analysing your look…</>:"✦ Analyse My Look"}
+        </button>
+      </div>
+      {err&&<div className="empty" style={{paddingTop:20}}><div className="empty-text">⚠️ {err}</div></div>}
+      {analysis&&(
+        <div className="analysis-card">
+          <div className="analysis-label">✦ AI Stylist Analysis</div>
+          <div className="analysis-text">{analysis.styleNotes}</div>
+          <div className="score-row">{Object.entries(analysis.scores||{}).map(([k,v])=><div key={k} className="score-pill"><div className="score-val">{v}<span style={{fontSize:13,color:"var(--muted)"}}>⁄10</span></div><div className="score-key">{k.toUpperCase()}</div></div>)}</div>
+          {analysis.suggestions?.length>0&&<div className="analysis-tips"><div className="analysis-label">Styling tips</div>{analysis.suggestions.map((s,i)=><div key={i} className="tip-item">{s}</div>)}</div>}
+          {analysis.buyFrom?.length>0&&<div style={{marginTop:14,paddingTop:14,borderTop:"1px solid rgba(255,255,255,.08)"}}><div className="analysis-label">Shop this piece</div><div className="buy-row">{analysis.buyFrom.map((b,i)=><a key={i} className="buy-chip" href={b.url} target="_blank" rel="noopener noreferrer"><span className="buy-dot"/>{b.brand} · {b.approxPrice}</a>)}</div></div>}
+        </div>
+      )}
+      <div className="action-row-3">
+        {[{icon:"📅",label:"Add to Calendar",sub:"Plan this outfit"},{icon:"💾",label:"Save Look",sub:"To wardrobe"},{icon:"👭",label:"Share Look",sub:"Style a friend"}].map((a,i)=><div key={i} className="action-card"><div className="action-icon">{a.icon}</div><div className="action-label">{a.label}</div><div className="action-sub">{a.sub}</div></div>)}
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════
+   WARDROBE TAB
+═══════════════════════════════════ */
+function WardrobeTab() {
+  const [items,setItems]=useState(WARDROBE_DATA);
+  const [filter,setFilter]=useState("All");
+  const addRef=useRef();
+  const cats=["All","Evening","Outerwear","Bottoms","Footwear","Bag","Accessories"];
+  const unworn=items.filter(i=>i.worn===0);
+  const totalWorn=items.reduce((s,i)=>s+i.worn,0);
+  const addItem=async(file)=>{ const url=await toURL(file); setItems(prev=>[...prev,{img:url,name:"New Item",brand:"Unknown",tag:"Clothing",worn:0}]); };
+  const filtered=filter==="All"?items:items.filter(i=>i.tag===filter);
+  return (
+    <div>
+      <input type="file" accept="image/*" ref={addRef} onChange={e=>e.target.files[0]&&addItem(e.target.files[0])}/>
+      <div className="sec"><span className="sec-title">My Wardrobe</span><span className="sec-sub">{items.length} pieces</span></div>
+      <div className="w-stats">
+        <div className="stat-box"><div className="stat-n">{items.length}</div><div className="stat-l">PIECES</div></div>
+        <div className="stat-box"><div className="stat-n">{totalWorn}</div><div className="stat-l">WEARS</div></div>
+        <div className="stat-box"><div className="stat-n">{unworn.length}</div><div className="stat-l">UNWORN</div></div>
+      </div>
+      <button className="w-add-btn" onClick={()=>addRef.current.click()}><span style={{fontSize:18}}>+</span> Add item or snap in-store</button>
+      <div className="w-filters">{cats.map(c=><button key={c} className={`w-filter${filter===c?" on":""}`} onClick={()=>setFilter(c)}>{c}</button>)}</div>
+      <div className="w-grid">
+        {filtered.map((item,i)=>(
+          <div key={i} className="w-item">
+            <div className="w-thumb">
+              {item.img?<img src={item.img} alt={item.name}/>:item.icon}
+              <div className="w-worn">{item.worn}×</div>
+              {item.worn===0&&<div className="w-unworn-tag">Unworn</div>}
+            </div>
+            <div className="w-info">
+              <div className="w-name">{item.name}</div>
+              <div className="w-brand">{item.brand}</div>
+              <div className="w-tag">{item.tag}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+      {unworn.length>0&&(
+        <div className="donate-section">
+          <div className="donate-title">♻️ Rarely Worn — Donate or Sell</div>
+          {unworn.map((item,i)=>(
+            <div key={i} className="donate-row">
+              <span style={{fontSize:22}}>{item.icon||"👗"}</span>
+              <span className="donate-name">{item.name}</span>
+              <div className="donate-actions">
+                <button className="donate-action-btn donate-sell">Sell</button>
+                <button className="donate-action-btn donate-donate">Donate</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════
+   APP SHELL
+═══════════════════════════════════ */
+const TABS = [
+  {id:"weather",icon:"🌤",label:"Weather"},
+  {id:"tryon",icon:"🪄",label:"Try-On"},
+  {id:"shop",icon:"🛍",label:"Shop"},
+  {id:"dna",icon:"🎨",label:"Style DNA"},
+  {id:"discover",icon:"✦",label:"Discover"},
+  {id:"wardrobe",icon:"👗",label:"Wardrobe"},
+];
+const COMPONENTS = {weather:WeatherTab,tryon:TryOnTab,shop:ShopTab,dna:StyleDNATab,discover:DiscoverTab,wardrobe:WardrobeTab};
+
+export default function App() {
+  const [tab,setTab]=useState("weather");
+  const [showNotifs,setShowNotifs]=useState(false);
+  const bodyRef=useRef();
+  useEffect(()=>{if(bodyRef.current)bodyRef.current.scrollTo(0,0);},[tab]);
+  const Tab=COMPONENTS[tab];
+  return (
+    <>
+      <style>{FONTS}{CSS}</style>
+      <div className="shell">
+        <div className="hdr">
+          <div className="hdr-inner">
+            <div className="logo">VE<b>S</b>TRY</div>
+            <div className="hdr-right">
+              <div className="notif-btn" onClick={()=>setShowNotifs(n=>!n)}>🔔<div className="notif-dot"/></div>
+              <div className="avatar-btn">SJ</div>
+            </div>
+          </div>
+          <div className="top-nav">
+            {TABS.map(t=><button key={t.id} className={`tnav${tab===t.id?" on":""}`} onClick={()=>setTab(t.id)}>{t.icon} {t.label}</button>)}
+          </div>
+        </div>
+        <div className="body" ref={bodyRef}><Tab/></div>
+      </div>
+    </>
+  );
+}
